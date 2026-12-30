@@ -1,0 +1,11 @@
+#!/bin/bash
+# Launcher: run the GUI as root via pkexec (like UAC on Windows), preserving Wayland env.
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+SCRIPT="$HERE/charge-limit-toggle.py"
+uid=$(id -u)
+exec /usr/bin/pkexec /usr/bin/env \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
+  XDG_RUNTIME_DIR="/run/user/$uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+  GDK_BACKEND=wayland \
+  /usr/bin/python3 "$SCRIPT" --gui

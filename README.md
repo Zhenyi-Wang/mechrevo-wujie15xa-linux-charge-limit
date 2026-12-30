@@ -1,0 +1,159 @@
+# 机械革命 无界15X (WUJIE15XA) Linux 电池充电上限 80%
+
+> **MECHREVO WUJIE15XA / WUJIE 15X Linux battery charge limit (80%) — Uniwill EC pulse write via `acpi_call`**
+>
+> 单按钮 GTK 界面，一键锁定 80% / 解除锁定；写入 EC 固件（`0x087F`）持久生效，**不需要后台常驻进程**。
+
+![Linux](https://img.shields.io/badge/Linux-Debian%2013-1793d1)
+![BIOS](https://img.shields.io/badge/BIOS-N.1.15MRO27-success)
+![EC](https://img.shields.io/badge/EC-2.15-success)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+## 这是什么
+
+机械革命无界 15X（`WUJIE15XA` / 主板 `WUJIE15-GX5HRXG`，Uniwill/同方 EC）在 Linux 上的电池充电上限工具（80%）。机械革命官方控制中心的「电池保护模式」在很多 BIOS/EC 上不生效；社区 Leo-stro 的 [mechrevo-charge-limit](https://github.com/Leo-stro/mechrevo-charge-limit) 在 Windows 上通过 `UWACPIDriver.sys` 直接读写 EC，本项目把它同样的寄存器流程移植到 Linux：不用 Windows、不用 OEM 驱动，通过 ACPI `acpi_call` 调 `\_SB.INOU.ECRW/ECRR` 直接读写 EC XRAM。
+
+- 界面只有一个按钮：打开时 `pkexec` 弹一次密码（类似 Windows UAC），显示当前电量/是否已锁定，点一下切换「锁定 80% / 解除锁定」
+- 锁定成功会写进 EC 存储区 `0x087F`，断电/重启保持（EC 由电池供电），**无需 keeper/守护进程**
+- 不写 ROMID 身份字节 `0x0770`，只在 `0x07C3` 的 `0x07 ↔ 0x04` 之间做 2.5 秒脉冲
+- 支持 Secure Boot：首次使用点界面里的「配置驱动」按钮会安装 `acpi-call-dkms`、用 DKMS 密钥签名、排队 MOK 证书并提示重启注册
+- 实测（Debian 13，内核 `7.3.8+deb13-amd64`）：插电从 75% 充到 **80% 整**停充（`Not charging`，电流 0mA），没有过冲
+
+## 测试机型与固件（重要）
+
+| 项目 | 值 |
+|---|---|
+| 机型 | MECHREVO WUJIE15XA（无界 15X） |
+| 主板 | WUJIE15-GX5HRXG |
+| 可用 BIOS/EC | **BIOS `N.1.15MRO27`（2026-02-09）+ EC `2.15`** |
+| 已知不可用 | BIOS `N.1.14MRO15` / EC `2.1`：旧 EC 不会把脉冲写进 `0x087F`，恢复 `0x07C3` 后门控位 `0x0742` bit2 约 1 秒后自动掉回 0 |
+| 系统 | Debian 13 trixie，GNOME Wayland，Secure Boot enabled |
+
+> ⚠️ 旧 BIOS/EC 也能用内核 `uniwill_laptop` 的 `charge_types`（改成 `Long_Life`），但实测**不会停充**（一直充到 100%）。要本项目的无守护脉冲方案，需要先把 BIOS/EC 升到 `N.1.15MRO27` 或更新版本。升级资料、下载链接和 SHA256 见 [docs/BIOS-UPGRADE.md](docs/BIOS-UPGRADE.md)。
+
+其他 Uniwill 机型可能寄存器语义不同，**不要直接照抄**；先用只读方式核对寄存器 `0x07C3/0x07B9/0x0742/0x0770`（见[安全边界](#安全边界)）。
+
+## 原理（Uniwill EC 寄存器）
+
+| EC 地址 | 含义 |
+|---|---|
+| `0x07B9` | 实时上限 bits[6:0]，bit7 = REACHED |
+| `0x087F` | 固件存储上限（H2RAM 窗口读不到，恒读 `0xFF`，只在 `0x800+`/WMI mailbox 可见） |
+| `0x07A6` | 充电档位（官方控制中心的 100/80/60% 写这里，很多机型不生效） |
+| `0x07C3` | 平台值/门控状态，本机出厂 `0x07`；固件只认 `0x04`/`0x05` 为「限充授权产品线」 |
+| `0x0770` | ROMID[0]（身份字节），本机 `0xFF`，**永远不要写** |
+| `0x0742` | `SUPPORT_5`，bit2 = 限充控制环路是否激活 |
+
+固件每秒检查一次：若 `0x07C3`（或 `0x0770`）为 4/5，或存储区 `0x087F & 0x7f` 在 1–100 之间，就启用控制环路并按 `0x07B9` 执行限充。
+
+**脉冲写入流程**（Linux/Windows 通用）：
+
+```text
+1. 写 0x07B9 = 80 (0x50)
+2. 保存原 0x07C3 (0x07)，临时写 0x07C3 = 0x04，保持 2.5 秒
+   → 固件在这期间把实时上限抄进存储区 0x087F
+3. 写回 0x07C3 = 0x07，回读确认恢复
+4. 等约 7 秒：0x0742 bit2 = 1（门控保持），0x07B9 = 0xd0（80% + REACHED）→ 成功
+```
+
+解锁：`0x07B9 = 0`，同样走一次 2.5 秒门控脉冲把存储值清零，门控位回落。
+
+寄存器细节和实测记录见 [docs/FINDINGS.md](docs/FINDINGS.md)。
+
+## 安装
+
+### 1. 装依赖
+
+```bash
+sudo apt-get update
+sudo apt-get install -y acpi-call-dkms "linux-headers-$(uname -r)"
+```
+
+（对应内核升级时也要装匹配的 `linux-headers-$(uname -r)`，DKMS 会自动重建 `acpi_call`。）
+
+### 2. 安装启动器
+
+```bash
+git clone https://github.com/Zhenyi-Wang/mechrevo-wujie15xa-linux-charge-limit.git
+cd mechrevo-wujie15xa-linux-charge-limit
+./install.sh
+```
+
+脚本会把 `charge-limit-toggle.py`、`charge-limit-gui` 装到 `~/.local/bin/`，并在 `~/.local/share/applications/` 创建「电池充电上限 (WUJIE15XA)」应用启动器。之后在应用列表搜「电池充电上限」或 `WUJIE15XA` 打开。
+
+> 首次打开可能显示「限充驱动未就绪」。点按钮「配置驱动（首次，需要重启）」，它会自动装包、用 DKMS 签名并排队 MOK 证书，然后弹窗给出一次性密码和重启步骤（重启 → `MOK management` → `Enroll MOK` → 输入密码 → `Reboot`）。回来后打开应用即可。
+
+也可以手动注册 MOK：
+
+```bash
+sudo mokutil --generate-hash=你的8位数密码 > /root/mok.hash
+sudo mokutil --import /var/lib/dkms/mok.der --hash-file /root/mok.hash
+# 重启，在 MOK management 选 Enroll MOK -> Continue -> Yes -> 输密码 -> Reboot
+mokutil --test-key /var/lib/dkms/mok.der   # 应显示 is already enrolled
+sudo modprobe acpi_call && ls -l /proc/acpi/call
+```
+
+如果 Secure Boot 被关闭（disabled），`acpi_call` 也可以直接加载，不需要 MOK。
+
+## 使用
+
+- 图形界面：打开「电池充电上限」→ 输密码 → 一个按钮：
+  - 「锁定充电上限 80%」→ 写 EC 并验证
+  - 「解除锁定（恢复充满）」→ 清除存储上限
+- 命令行（需 root）：
+
+```bash
+sudo /usr/bin/python3 ~/.local/bin/charge-limit-toggle.py --status
+sudo /usr/bin/python3 ~/.local/bin/charge-limit-toggle.py --lock 80
+sudo /usr/bin/python3 ~/.local/bin/charge-limit-toggle.py --do-unlock
+```
+
+`--status` 示例（已锁定 80% 时）：
+`{'pct': 80, 'limit': 80, 'gate': 1, 'platform': 7, 'romid': 255, 'ac': 1, 'error': None, 'need_setup': False}`
+
+注意：`--lock`/`--do-unlock` 与 GUI 是同一套脉冲流程；GUI 还会用 `systemd-inhibit` 阻止写入那 10 秒内休眠/合盖。
+
+## 实测结果
+
+- 脉冲落盘：写完后 `0x07C3=0x07`、`0x07B9=0xd0`、`0x0742=0x26` 持续保持（不再掉）；重跑日志 `PULSE_RESULT=PASS`
+- 实测日志：充到 80% 后 `Not charging`、`current_now=0` 持续保持（日志留在测试机本地）
+- 解锁：`0x07B9=0`、`0x07C3=0x07`、`0x0742=0x22`
+
+## 安全边界（请先读）
+
+- 只操作 EC XRAM `0x0700–0x07FF`，不碰 `0x0800+` 盲区与 WMI mailbox。
+- **绝不写 `0x0770`（ROMID）**：改了机型身份有副作用风险且易失。
+- `0x07C3` 只允许 `0x07/0x04/0x05`；读到其他值直接拒绝写入。
+- 写门控的 2.5 秒窗口内工具用 `systemd-inhibit --what=sleep:handle-lid-switch --mode=block` 阻止休眠；恢复 `0x07C3` 后会回读确认，失败会重试一次并报错。
+- `/proc/acpi/call` 是「写-再读」接口，脚本用 `flock` 串行化，避免和其他 `acpi_call` 用户冲突。
+- 本项目是社区逆向成果，非机械革命官方支持；内核 CVE-2026-64143 提示部分老 Uniwill 机型启用限充可能损伤电池。**仅在你确认机型和固件版本后使用，风险自担**。`force=1` 暴露的 `charge_control_end_threshold` 内核明确禁止，不要用。
+- 固件更新/BIOS 刷写有变砖风险，见 [docs/BIOS-UPGRADE.md](docs/BIOS-UPGRADE.md)。
+
+## 常见问题
+
+**`modprobe acpi_call` 报 `Key was rejected by service`**
+Secure Boot 开着且 MOK 证书没注册（刷 BIOS 会清 MOK）。按上面「安装 → 2」重新排队 MOK 并重启注册。
+
+**刷完 BIOS 后 Wi-Fi 没了（MT7922 `mt7921e: firmware own failed`）**
+不是驱动坏了，是刷 BIOS 后无线芯片固件状态卡住：关机 → 拔充电器 → 长按电源键 20–40 秒 → 插电开机。`wlan0` 会回来；若 `nmcli radio wifi` 是禁用状态，执行 `nmcli radio wifi on`。
+
+**界面显示门控未置位 / `firmware own failed` 类似**
+先确认 BIOS/EC 是 `N.1.15MRO27`/EC `2.15` 或更新；旧版 EC 不支持脉冲落盘。旧版可暂时用常驻 pin 方式（保持 `0x07C3=0x04` + 定时重写）但需要后台 daemon，不推荐长期使用。
+
+**重启后设置还在吗？**
+脉冲把上限写进 EC 存储区 `0x087F`，断电/重启保持；只有电池彻底耗尽才可能丢，重新点一次锁定即可。
+
+**Screen 黑屏/锁屏下写入安全吗？**
+不要合盖或休眠时操作；GUI 写入期间用 `systemd-inhibit` 阻止休眠，失败会恢复 `0x07C3`。
+
+## 相关项目与致谢
+
+- [Leo-stro/mechrevo-charge-limit](https://github.com/Leo-stro/mechrevo-charge-limit)：Windows 版（`UWACPIDriver.sys` H2RAM IOCTL），本项目寄存器流程来源；MIT。
+- [w568w gist — My Battery Charging Limit Fix for the MECHREVO Wujie 14XA](https://gist.github.com/w568w/957976b59906e0ce5d6c13ad342e1593)：EC 门控逻辑逆向。
+- [mattcarvercom/mechctl](https://github.com/mattcarvercom/mechctl)：Linux `acpi_call` EC 访问/安全模式参考（Wujie 14XA）。
+- [faintonce/open-revo](https://github.com/faintonce/open-revo)：OpenRevo 控制中心（Windows），其 `battery-hardware-limit` 插件记录了 Pulse/Pin 两种模式。
+- [YYplus/Mechrevo-BIOS](https://github.com/YYplus/Mechrevo-BIOS)：机械革命 BIOS/EC 归档。
+
+## License
+
+MIT，见 [LICENSE](LICENSE)。
