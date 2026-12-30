@@ -46,6 +46,6 @@
 
 1. **启动顺序被重置**（可能 Windows 优先）：`sudo efibootmgr -o 0002,0003`（编号看 `efibootmgr` 实际输出），或开机按启动菜单键选 Debian
 2. **MOK 证书被清空**：`mokutil --test-key /var/lib/dkms/mok.der` 显示 not enrolled，`modprobe acpi_call` 报 `Key was rejected by service`；按 README「安装 → 2」重新排队 MOK 并重启注册（DKMS 密钥文件 `/var/lib/dkms/mok.*` 仍在）
-3. **MT7922 Wi-Fi 消失（`mt7921e: firmware own failed`）**：完整关机 → 拔充电器 → 长按电源键 20–40 秒 → 插电开机；`wlan0` 回来后若 `nmcli radio wifi` 是 disabled，执行 `nmcli radio wifi on`
+3. **MT7922 Wi-Fi 消失（`mt7921e: firmware own failed`）**：实测恢复步骤——正常关机 → 拔掉充电器和所有连线/外接设备 → 按住电源键约 1 分钟（期间机器可能自己启动、出现 logo，随后自动关闭）→ 松手静置约 5 分钟 → 插电按电源键开机。`wlan0` 回来后若 `nmcli radio wifi` 是 disabled，执行 `nmcli radio wifi on`
 4. 验证 EC 版本：`cat /sys/class/dmi/id/bios_version /sys/class/dmi/id/ec_firmware_release`（期望 `N.1.15MRO27` / `2.15`）
 5. 再打开本项目界面锁定 80%，用 `--status` 确认 `gate=1, platform=7, romid=255`

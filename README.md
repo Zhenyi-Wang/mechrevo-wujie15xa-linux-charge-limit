@@ -146,7 +146,15 @@ sudo /usr/bin/python3 ~/.local/bin/charge-limit-toggle.py --do-unlock
 Secure Boot 开着且 MOK 证书没注册（刷 BIOS 会清 MOK）。按上面「安装 → 2」重新排队 MOK 并重启注册。
 
 **刷完 BIOS 后 Wi-Fi 没了（MT7922 `mt7921e: firmware own failed`）**
-不是驱动坏了，是刷 BIOS 后无线芯片固件状态卡住：关机 → 拔充电器 → 长按电源键 20–40 秒 → 插电开机。`wlan0` 会回来；若 `nmcli radio wifi` 是禁用状态，执行 `nmcli radio wifi on`。
+不是驱动坏了，是刷 BIOS 后无线芯片固件状态卡住。实测恢复步骤：
+
+1. 正常关机
+2. 拔掉充电器和所有连线/外接设备（USB、HDMI、扩展坞等）
+3. 按住电源键约 1 分钟（期间机器可能自己启动、出现 logo，随后自动关闭）
+4. 松手后静置约 5 分钟
+5. 插上充电器，按电源键正常开机
+
+之后 `wlan0` 会恢复；如果 `nmcli radio wifi` 仍是禁用状态，执行 `nmcli radio wifi on` 再连已保存网络。
 
 **界面显示门控未置位 / `firmware own failed` 类似**
 先确认 BIOS/EC 是 `N.1.15MRO27`/EC `2.15` 或更新；旧版 EC 不支持脉冲落盘。旧版可暂时用常驻 pin 方式（保持 `0x07C3=0x04` + 定时重写）但需要后台 daemon，不推荐长期使用。
