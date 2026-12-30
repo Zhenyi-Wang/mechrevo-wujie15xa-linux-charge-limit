@@ -30,6 +30,8 @@
 | 系统 | Debian 13 trixie，GNOME Wayland，Secure Boot enabled |
 
 > ⚠️ 旧 BIOS/EC 也能用内核 `uniwill_laptop` 的 `charge_types`（改成 `Long_Life`），但实测**不会停充**（一直充到 100%）。要本项目的无守护脉冲方案，需要先把 BIOS/EC 升到 `N.1.15MRO27` 或更新版本。升级资料、下载链接和 SHA256 见 [docs/BIOS-UPGRADE.md](docs/BIOS-UPGRADE.md)。
+>
+> ⚠️ **升级 BIOS 需要 Windows 系统**：机械革命官方升级程序是 Windows `.exe`，不能在纯 Linux 下刷；需要重启进 Windows 分区（双系统）、临时装 Windows 或借一台 Windows 电脑。没有 Windows 环境的用户请先不要动 BIOS。
 
 其他 Uniwill 机型可能寄存器语义不同，**不要直接照抄**；先用只读方式核对寄存器 `0x07C3/0x07B9/0x0742/0x0770`（见[安全边界](#安全边界)）。
 
