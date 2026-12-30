@@ -9,6 +9,15 @@
 ![EC](https://img.shields.io/badge/EC-2.15-success)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
+## ⚠️ 风险提示与免责声明
+
+- **非官方项目**：本项目是个人社区逆向/研究项目，与机械革命（MECHREVO）、同方（TongFang）/Uniwill 及其关联公司**没有任何关联**，未获其认可、授权或支持。
+- **硬件风险**：本项目直接读写 EC 寄存器并修改充电行为。虽然按测试机型实测可逆，但**不保证**在所有机器、固件、BIOS 版本或电池状态下安全；错误使用可能导致充电异常、电池损坏/鼓包、系统不稳定、数据丢失或硬件损坏。
+- **BIOS/EC 刷写风险**：升级 BIOS/EC 有变砖、无法开机、丢失数据、清除 Secure Boot/MOK 及驱动异常的风险；官方升级程序仅支持 Windows，刷写中断电/强制关机后果严重。请自行备份数据与 BitLocker 恢复密钥，并自行核对固件来源与 SHA256。
+- **机型/固件限制**：仅在 `WUJIE15XA` / 主板 `WUJIE15-GX5HRXG`、BIOS `N.1.15MRO27` + EC `2.15` 上实测通过；其他机型和旧 EC（如 `N.1.14MRO15` / EC 2.1）行为可能不同，**不要直接套用**。内核 CVE-2026-64143 指出部分老 Uniwill 机型启用限充可能永久损伤电池；本项目不使用被内核禁止的 `force=1` 阈值路径。
+- **无担保**：本软件按 MIT 协议「AS IS」提供，不附带任何明示或默示担保（包括适销性、特定用途适用性、不侵权及无错误运行）。作者不对任何直接、间接、附带或后果性损失承担责任。
+- **使用即同意自担风险**：如果你不确定自己的机型、固件版本或操作步骤，或者设备有电池鼓包、异常发热等故障，请**不要使用**；继续操作即表示你理解并自行承担全部风险。刷机/改 EC 也可能影响厂商保修，请自行评估。
+
 ## 这是什么
 
 机械革命无界 15X（`WUJIE15XA` / 主板 `WUJIE15-GX5HRXG`，Uniwill/同方 EC）在 Linux 上的电池充电上限工具（80%）。机械革命官方控制中心的「电池保护模式」在很多 BIOS/EC 上不生效；社区 Leo-stro 的 [mechrevo-charge-limit](https://github.com/Leo-stro/mechrevo-charge-limit) 在 Windows 上通过 `UWACPIDriver.sys` 直接读写 EC，本项目把它同样的寄存器流程移植到 Linux：不用 Windows、不用 OEM 驱动，通过 ACPI `acpi_call` 调 `\_SB.INOU.ECRW/ECRR` 直接读写 EC XRAM。
