@@ -146,13 +146,44 @@ Secure Boot 开着且 MOK 证书没注册（刷 BIOS 会清 MOK）。按上面�
 **Screen 黑屏/锁屏下写入安全吗？**
 不要合盖或休眠时操作；GUI 写入期间用 `systemd-inhibit` 阻止休眠，失败会恢复 `0x07C3`。
 
-## 相关项目与致谢
+## 参考资料 / References
 
-- [Leo-stro/mechrevo-charge-limit](https://github.com/Leo-stro/mechrevo-charge-limit)：Windows 版（`UWACPIDriver.sys` H2RAM IOCTL），本项目寄存器流程来源；MIT。
-- [w568w gist — My Battery Charging Limit Fix for the MECHREVO Wujie 14XA](https://gist.github.com/w568w/957976b59906e0ce5d6c13ad342e1593)：EC 门控逻辑逆向。
-- [mattcarvercom/mechctl](https://github.com/mattcarvercom/mechctl)：Linux `acpi_call` EC 访问/安全模式参考（Wujie 14XA）。
-- [faintonce/open-revo](https://github.com/faintonce/open-revo)：OpenRevo 控制中心（Windows），其 `battery-hardware-limit` 插件记录了 Pulse/Pin 两种模式。
-- [YYplus/Mechrevo-BIOS](https://github.com/YYplus/Mechrevo-BIOS)：机械革命 BIOS/EC 归档。
+本项目在寄存器语义、EC 访问方式和固件版本判断上参考了以下公开资料：
+
+- **Leo-stro/mechrevo-charge-limit**（Windows 版实现，寄存器与脉冲流程来源，MIT）
+  - README: <https://github.com/Leo-stro/mechrevo-charge-limit>
+  - 技术笔记: <https://github.com/Leo-stro/mechrevo-charge-limit/blob/main/docs/FINDINGS.md>
+  - Windows GUI 原文件: <https://github.com/Leo-stro/mechrevo-charge-limit/blob/main/%E7%94%B5%E6%B1%A0%E5%85%85%E7%94%B5%E4%B8%8A%E9%99%90.pyw>
+- **w568w — My Battery Charging Limit Fix for the MECHREVO Wujie 14XA**（EC 固件门控逻辑逆向、EC 2.08/2.12 修复说明、EC 固件反汇编线索）
+  - <https://gist.github.com/w568w/957976b59906e0ce5d6c13ad342e1593>
+  - 固件镜像/反汇编资料: <https://github.com/minortex/GX4HRXL-firmware>
+- **mattcarvercom/mechctl**（Linux 通过 `acpi_call` 调 `\_SB.INOU.ECRR/ECRW`、`flock`、安全状态机参考）
+  - <https://github.com/mattcarvercom/mechctl>
+  - EC 笔记: <https://github.com/mattcarvercom/mechctl/blob/main/docs/ec-notes.md>
+- **faintonce/open-revo**（OpenRevo 控制中心；`battery-hardware-limit` 插件记录了 Pulse/pin 两种模式及旧固件不落盘现象）
+  - <https://github.com/faintonce/open-revo>
+  - 插件源码: <https://github.com/faintonce/open-revo/blob/main/plugins_sample/webview2/battery-hardware-limit/index.html>
+- **losewayy/uniwill-ec-charge-limit**（WMI mailbox `AcpiTest_MULong` 读写 `0x087F` 的资料、ROMID pin 方案对比）
+  - <https://github.com/losewayy/uniwill-ec-charge-limit>
+  - 调研记录: <https://github.com/losewayy/uniwill-ec-charge-limit/blob/main/docs/RESEARCH.md>
+  - WMI 存储区脚本: <https://github.com/losewayy/uniwill-ec-charge-limit/blob/main/tools/wmi_stored_limit.ps1>
+- **m20191201/mechrevo-wujie15xa-wiki**（WUJIE15XA Arch Linux 兼容指南，确认主板 `WUJIE15-GX5HRXG` 和 BIOS 版本线索）
+  - <https://github.com/m20191201/mechrevo-wujie15xa-wiki>
+- **YYplus/Mechrevo-BIOS**（机械革命 BIOS/EC 归档，N.1.15MRO27 / N.1.14MRO50 官方下载链接与校验值）
+  - <https://github.com/YYplus/Mechrevo-BIOS>
+  - N.1.15MRO27 提交记录: <https://github.com/YYplus/Mechrevo-BIOS/issues/8>
+  - 无界 14XA 条目: <https://github.com/YYplus/Mechrevo-BIOS/tree/main/models/%E6%97%A0%E7%95%8C14XA-8845HS>
+- **Linux 内核 uniwill-laptop 驱动文档**（`charge_types` / `charge_control_end_threshold` / CVE-2026-64143 防护说明）
+  - <https://docs.kernel.org/admin-guide/laptops/uniwill-laptop.html>
+  - 驱动源码: <https://github.com/torvalds/linux/blob/master/drivers/platform/x86/uniwill/uniwill-acpi.c>
+- **tuxedocomputers/tuxedo-drivers**（Uniwill 充电档位 `0x07A6` 与 `charging_profile` 的交叉参考）
+  - <https://github.com/tuxedocomputers/tuxedo-drivers>
+- **ArchWiki — Mechrevo WUJIE14X**（同平台机型 Linux 兼容参考）
+  - <https://wiki.archlinux.org/title/Mechrevo_WUJIE14X>
+
+## 致谢
+
+感谢以上项目作者和社区（Leo-stro、w568w、mattcarvercom、faintonce/open-revo、losewayy、m20191201、YYplus 等）公开的逆向记录、代码和固件资料；没有这些资料本项目无法定位到 `0x07B9/0x07C3/0x087F` 这套脉冲写入机制。
 
 ## License
 
